@@ -1852,6 +1852,10 @@ class TestChunkedUtility(BaseTestCase):
         result = list(chunked(range(3), 1))
         self.assertEqual(result, [[0], [1], [2]])
 
+    def test_chunked_invalid_size(self):
+        with self.assertRaises(ValueError):
+            list(chunked(range(3), 0))
+
     def test_chunked_generator_input(self):
         gen = (x * 2 for x in range(5))
         result = list(chunked(gen, 2))

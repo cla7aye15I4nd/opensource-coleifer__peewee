@@ -478,6 +478,8 @@ def make_identifier(s):
     return s
 
 def chunked(it, n):
+    if n < 1:
+        raise ValueError('chunk size must be at least one.')
     marker = object()
     groups = itertools.zip_longest(*[iter(it)] * n, fillvalue=marker)
     for group in (list(g) for g in groups):
