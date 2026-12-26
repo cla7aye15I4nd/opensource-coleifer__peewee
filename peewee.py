@@ -771,7 +771,7 @@ def query_to_string(query):
 
     param = ctx.state.param or '?'
     if param == '?':
-        sql = sql.replace('?', '%s')
+        sql = sql.replace('%', '%%').replace('?', '%s')
 
     return sql % tuple(map(_query_val_transform, params))
 

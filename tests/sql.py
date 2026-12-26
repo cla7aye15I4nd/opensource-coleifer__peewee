@@ -3611,6 +3611,11 @@ class TestSqlToString(BaseTestCase):
             '("t1"."val" IS NOT NULL)) OR '
             '("t1"."val" IN (\'aa\', \'bb\', \'cc\')))'))
 
+    def test_sql_to_string_percent(self):
+        query = User.select(User.c.id).where(SQL('id % 2') == 1)
+        self.assertEqual(query_to_string(query), (
+            'SELECT "t1"."id" FROM "users" AS "t1" WHERE (id % 2 = 1)'))
+
     def test_sql_to_string_qmark(self):
         self._test_sql_to_string('?')
 
