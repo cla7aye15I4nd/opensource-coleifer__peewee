@@ -2228,6 +2228,11 @@ class TestDefaultDirtyBehavior(ModelTestCase):
                 p_db = Person.get(Person.id == p.id)
                 self.assertEqual((p_db.first, p_db.last), ('f2', 'l2'))
 
+                # The primary key is not dirty after an update.
+                p = Person(id=p.id, first='f3')
+                self.assertEqual(p.save(), 1)
+                self.assertEqual(p.dirty_fields, [])
+
                 p.delete_instance()
         finally:
             # Reset only_save_dirty property for other tests.

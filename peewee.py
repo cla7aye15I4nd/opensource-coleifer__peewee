@@ -8050,6 +8050,9 @@ class Model(Node, metaclass=ModelBase):
             if not field_dict:
                 raise ValueError('no data to save!')
             rows = self.update(**field_dict).where(self._pk_expr()).execute()
+            # The pk was only used to find the row.
+            for field in self._meta.get_primary_keys():
+                self._dirty.discard(field.name)
         elif pk_field is not None:
             pk = self.insert(**field_dict).execute()
             if pk is not None and (self._meta.auto_increment or
