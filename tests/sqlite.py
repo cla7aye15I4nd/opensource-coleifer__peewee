@@ -1653,6 +1653,31 @@ class TestFTS5(BaseFTSTestCase, ModelTestCase):
             self.assertEqual(FTS5Test.clean_query(a), b)
 
 
+class TestFTSAttachedSchema(BaseTestCase):
+    def test_attached_schema(self):
+        db = SqliteDatabase(':memory:')
+        db.attach(':memory:', 'idx')
+        for base in (FTSModel, FTS5Model):
+            class Doc(base):
+                title = SearchField()
+                class Meta:
+                    database = db
+                    schema = 'idx'
+                    table_name = 'doc-%s' % base.__name__
+            Doc.create_table()
+            Doc.insert(title='foo bar').execute()
+            query = Doc.select().where(Doc.match('foo'))
+            self.assertEqual([d.title for d in query], ['foo bar'])
+            Doc.optimize()
+
+        query = Doc.search('foo').select(Doc.title.highlight('[', ']'))
+        self.assertEqual(query.scalar(), '[foo] bar')
+        Vocab = Doc.VocabModel()
+        Vocab.create_table()
+        self.assertEqual([v.term for v in Vocab.select()], ['bar', 'foo'])
+        db.close()
+
+
 class TestRowIDField(ModelTestCase):
     database = ext_database
     requires = [RowIDModel]
