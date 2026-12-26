@@ -8764,6 +8764,8 @@ class ModelSelect(BaseModelSelect, Select):
             node = node.clone()
             node.lhs = self._convert_dq(node.lhs, joins)
             node.rhs = self._convert_dq(node.rhs, joins)
+        elif isinstance(node, Negated):
+            node = Negated(self._convert_dq(node.node, joins))
         return node
 
     def filter(self, *args, **kwargs):
