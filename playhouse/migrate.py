@@ -335,6 +335,9 @@ class SchemaMigrator(object):
 
     def add_inline_fk_sql(self, ctx, field):
         meta = field.rel_model._meta
+        if field.constraint_name:
+            name = _truncate_constraint_name(field.constraint_name)
+            ctx = ctx.literal(' CONSTRAINT ').sql(Entity(name))
         ctx = (ctx
                .literal(' REFERENCES ')
                .sql(self._table(meta.table_name, meta.schema))
@@ -344,6 +347,8 @@ class SchemaMigrator(object):
             ctx = ctx.literal(' ON DELETE %s' % field.on_delete)
         if field.on_update is not None:
             ctx = ctx.literal(' ON UPDATE %s' % field.on_update)
+        if field.deferrable:
+            ctx = ctx.literal(' DEFERRABLE %s' % field.deferrable)
         return ctx
 
     @operation
@@ -406,7 +411,8 @@ class SchemaMigrator(object):
                     field.rel_field.column_name,
                     field.on_delete,
                     field.on_update,
-                    rel_schema=field.rel_model._meta.schema))
+                    field.constraint_name,
+                    field.rel_model._meta.schema))
 
         if field.index or field.unique:
             using = getattr(field, 'index_type', None)

@@ -764,6 +764,19 @@ class TestSchemaMigration(ModelTestCase):
         self.assertEqual(foreign_key.dest_column, 'id')
         self.assertEqual(foreign_key.dest_table, 'person')
 
+    def test_add_foreign_key_options(self):
+        # Neither mysql nor cockroach has deferrable constraints.
+        deferrable = None if IS_MYSQL or IS_CRDB else 'INITIALLY DEFERRED'
+        field = ForeignKeyField(Person, field=Person.id, null=True,
+                                constraint_name='tag_person_fk',
+                                deferrable=deferrable)
+        self.reset_sql_history()
+        migrate(self.migrator.add_column('tag', 'person_id', field))
+        sql, = [q.msg[0] for q in self.history if 'REFERENCES' in q.msg[0]]
+        self.assertTrue('tag_person_fk' in sql)
+        if deferrable:
+            self.assertTrue(sql.endswith('DEFERRABLE INITIALLY DEFERRED'))
+
     def test_drop_foreign_key(self):
         kw = {'legacy': True} if IS_SQLITE else {}
         migrate(self.migrator.drop_column('page', 'user_id', **kw))
