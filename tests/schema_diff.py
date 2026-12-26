@@ -351,7 +351,6 @@ def strip_header(body):
 FULL_BODY = """\
 from peewee import *
 
-# TODO: sd_user: dropped index sd_user_email cannot be restored by down() (column dropped)
 # TODO: sd_user.email: dropped column cannot be restored by down()
 
 def up(migrator, db):
@@ -368,7 +367,6 @@ def up(migrator, db):
             table_name = 'sd_note'
     db.create_tables([SdNote])
 
-    migrator.migrate(migrator.drop_index('sd_user', 'sd_user_email'))
     migrator.migrate(migrator.drop_index('sd_user', 'sd_user_username'))
     migrator.migrate(migrator.add_column('sd_user', 'karma', IntegerField(default=0)))
     migrator.migrate(migrator.add_index('sd_user', ('username', 'karma'), unique=True))
@@ -407,9 +405,9 @@ def down(migrator, db):
 
 # Added fks render runnable against stubs, with the target field written
 # out (add_column fields never get bound). index=True, the fk default,
-# stays out: add_column() indexes the column itself. down() still drops
-# the indexes before the columns. The not-null add gets a TODO, since
-# add_column() refuses it without a default.
+# stays out: add_column() indexes the column itself, and drop_column()
+# drops the index. The not-null add gets a TODO, since add_column()
+# refuses it without a default.
 ADDED_FK_BODY = """\
 from peewee import *
 
@@ -432,9 +430,6 @@ def up(migrator, db):
 
 
 def down(migrator, db):
-    migrator.migrate(migrator.drop_index('sd_tweet', 'sd_tweet_parent_id'))
-    migrator.migrate(migrator.drop_index('sd_tweet', 'sd_tweet_owner_id'))
-    migrator.migrate(migrator.drop_index('sd_tweet', 'sd_tweet_editor_id'))
     migrator.migrate(migrator.drop_column('sd_tweet', 'owner_id'))
     migrator.migrate(migrator.drop_column('sd_tweet', 'parent_id'))
     migrator.migrate(migrator.drop_column('sd_tweet', 'editor_id'))
@@ -670,7 +665,6 @@ def up(migrator, db):
 
 
 def down(migrator, db):
-    migrator.migrate(migrator.drop_index('sd_user', 'sd_user_karma'))
     migrator.migrate(migrator.drop_column('sd_user', 'karma'))
 """
 
@@ -939,10 +933,25 @@ class TestTemplateRoundTrip(ModelTestCase):
         self.assertEqual(self.runner.down(), ['0001_flip'])
         self.assertFalse(diff_models(self.database, SD_MODELS))
 
+    def test_replace_foreign_key(self):
+        class SdTweetAuthor(TestModel):
+            author = ForeignKeyField(SdUser, null=True)
+            content = TextField()
+            flags = IntegerField(default=0)
+
+            class Meta:
+                table_name = 'sd_tweet'
+
+        models = [SdUser, SdTweetAuthor, SdPoints]
+        self.apply(template(diff_models(self.database, models)), 'fk')
+        self.assertFalse(diff_models(self.database, models))
+
+        self.assertEqual(self.runner.down(), ['0001_fk'])
+        self.assertEqual(self.database.get_foreign_keys('sd_tweet'), [])
+
     def test_added_indexed_column(self):
-        # add_column() creates the field's index itself, so up() needs no
-        # separate add_index. down() must still drop the index before the
-        # column or sqlite refuses the drop.
+        # add_column() creates the field's index itself, and drop_column()
+        # drops it.
         class SdUserKarma(TestModel):
             username = CharField(unique=True)
             email = CharField(index=True)

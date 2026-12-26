@@ -486,9 +486,11 @@ def template(diff):
             ', schema=%r' % meta.schema if meta.schema else '')
         plan.append((up, [down]))
 
-    # Index drops here to avoid issues dropping indexed columns w/sqlite.
     dropped = set(diff.drop_columns)
     for idx in diff.drop_indexes:
+        if idx.columns and len(idx.columns) == 1 and \
+           (idx.table, idx.columns[0]) in dropped:
+            continue  # Dropped by drop_column().
         up = ['migrator.migrate(migrator.drop_index(%r, %r))' %
               (idx.table, idx.name)]
         down = []
@@ -516,7 +518,7 @@ def template(diff):
              (meta.table_name, field.column_name)]))
 
     # add_column() creates the index for an index=True/unique=True field
-    # itself, while `down()` drops the index before the column.
+    # itself, and drop_column() drops it.
     auto_indexed = set((f.model._meta.table_name, (f.column_name,),
                         bool(f.unique))
                        for f in diff.add_columns if f.index or f.unique)
@@ -525,12 +527,11 @@ def template(diff):
             todos.append('%s: create index %s (partial/expression, details '
                          'not detected)' % (idx.table, idx.name))
             continue
-        up = []
-        if (idx.table, idx.columns, idx.unique) not in auto_indexed:
-            up.append(_build_add_index(idx))
-        down = ['migrator.migrate(migrator.drop_index(%r, %r))' %
-                (idx.table, make_index_name(idx.table, idx.columns))]
-        plan.append((up, down))
+        if (idx.table, idx.columns, idx.unique) in auto_indexed:
+            continue
+        down = 'migrator.migrate(migrator.drop_index(%r, %r))' % (
+            idx.table, make_index_name(idx.table, idx.columns))
+        plan.append(([_build_add_index(idx)], [down]))
 
     for table, name in diff.drop_columns:
         plan.append((['migrator.migrate(migrator.drop_column(%r, %r))' %

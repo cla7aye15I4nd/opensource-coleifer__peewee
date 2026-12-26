@@ -984,15 +984,28 @@ class SqliteMigrator(SchemaMigrator):
 
         return '%s(%s)' % (lhs, ', '.join('"%s"' % c for c in clean))
 
+    def _can_rebuild_fk(self, table, column_name):
+        # DROP COLUMN fails if the column is a foreign key. A rebuild works,
+        # but would cascade to other tables if foreign keys are enforced.
+        return not self.database.pragma('foreign_keys') and any(
+            fk.column == column_name
+            for fk in self.database.get_foreign_keys(table))
+
     @operation
     def drop_column(self, table, column_name, cascade=True, legacy=False):
-        if self.sqlite_version >= (3, 35, 0) and not legacy:
-            ctx = self.make_context()
-            (self._alter_table(ctx, table)
-             .literal(' DROP COLUMN ')
-             .sql(Entity(column_name)))
-            return ctx
-        return self._update_column(table, column_name, lambda a, b: None)
+        if legacy or self.sqlite_version < (3, 35, 0) or \
+           self._can_rebuild_fk(table, column_name):
+            return self._update_column(table, column_name, lambda a, b: None)
+
+        # DROP COLUMN fails if the column is indexed. Other databases drop
+        # the index as well.
+        queries = [self.drop_index(table, index.name)
+                   for index in self.database.get_indexes(table)
+                   if index.sql and column_name in index.columns]
+        queries.append(self._alter_table(self.make_context(), table)
+                       .literal(' DROP COLUMN ')
+                       .sql(Entity(column_name)))
+        return queries
 
     @operation
     def rename_column(self, table, old_name, new_name, legacy=False):
