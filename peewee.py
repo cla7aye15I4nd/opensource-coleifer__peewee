@@ -1021,7 +1021,7 @@ class _BoundTableContext(_callable_context_manager):
 
 def _merge_column_kwargs(table, data, kwargs):
     if kwargs:
-        data = {} if data is None else data
+        data = dict(data or {})  # Do not modify the caller's dict.
         src = table if table._columns else table.c
         for key, value in kwargs.items():
             data[getattr(src, key)] = value
@@ -2103,10 +2103,9 @@ class OnConflict(Node):
         if _data and kwargs and not isinstance(_data, dict):
             raise ValueError('Cannot mix data with keyword arguments in the '
                              'OnConflict update method.')
-        _data = _data or {}
         if kwargs:
-            _data.update(kwargs)
-        self._update = _data
+            _data = dict(_data or {}, **kwargs)
+        self._update = _data or {}
 
     @Node.copy
     def where(self, *expressions):

@@ -18,6 +18,7 @@ from peewee import Function
 from peewee import Join
 from peewee import Negated
 from peewee import NodeList
+from peewee import OnConflict
 from peewee import Ordering
 from peewee import QualifiedNames
 from peewee import Value
@@ -1967,6 +1968,16 @@ class TestSelectQuery(BaseTestCase):
 
 
 class TestInsertQuery(BaseTestCase):
+    def test_insert_does_not_modify_data(self):
+        data = {User.c.username: 'charlie'}
+        query = User.insert(data, superuser=False)
+        self.assertEqual(len(query._insert), 2)
+        self.assertEqual(len(data), 1)
+
+        data = {'username': 'huey'}
+        OnConflict().update(data, superuser=True)
+        self.assertEqual(data, {'username': 'huey'})
+
     def test_insert_simple(self):
         query = User.insert({
             User.c.username: 'charlie',
